@@ -1,0 +1,178 @@
+@model List<Dictionary<string, object>>
+@{
+    Layout = null;
+    ViewData["Title"] = "Tracking";
+}
+
+@functions {
+    private static string? GetStr(Dictionary<string, object>? data, string key)
+    {
+        if (data == null || !data.TryGetValue(key, out var value) || value == null || value == DBNull.Value)
+        {
+            return null;
+        }
+
+        return value.ToString();
+    }
+
+    private static DateTime? GetDate(Dictionary<string, object>? data, string key)
+    {
+        if (data == null || !data.TryGetValue(key, out var value) || value == null || value == DBNull.Value)
+        {
+            return null;
+        }
+
+        if (value is DateTime dt)
+        {
+            return dt;
+        }
+
+        return DateTime.TryParse(value.ToString(), out var parsed) ? parsed : null;
+    }
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"]</title>
+    <link rel="stylesheet" href="/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
+    <link rel="stylesheet" href="/css/site.css" />
+</head>
+<body class="bg-light">
+    @{
+        var deikaInfo = ViewBag.DeikaInfo as Dictionary<string, object>;
+        var refNo = GetStr(deikaInfo, "Deika_No") ?? ViewBag.DeikaNo?.ToString();
+        var createdBy = GetStr(deikaInfo, "Createdby_Name");
+        var createdDate = GetDate(deikaInfo, "DeikaCode_Date");
+        var deikaCode = GetStr(deikaInfo, "DeikaCode");
+        var deikaDesc = GetStr(deikaInfo, "Description");
+        var deikaType = GetStr(deikaInfo, "DeikaType");
+    }
+
+    <div class="container mt-4">
+        <div class="row">
+            <div class="col-md-10 col-lg-8 mx-auto">
+                <div class="card shadow-sm border-0">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center justify-content-between gap-3 mb-3">
+                            <h5 class="mb-0">Tracking</h5>
+                            <a class="btn btn-outline-secondary btn-sm" href="/Tracking">Refresh</a>
+                        </div>
+
+                        <form method="get" class="mb-4">
+                            <div class="input-group">
+                                <input type="text" name="deikano" class="form-control" placeholder="Enter Deika No..." value="@ViewBag.DeikaNo">
+                                <button class="btn btn-primary" type="submit">Search</button>
+                            </div>
+                        </form>
+
+                        <div class="bg-white border rounded p-3 mb-4">
+                            <div class="row g-3 align-items-center">
+                                <div class="col-sm-3">
+                                    <label class="col-form-label text-primary">លេខយោង</label>
+                                </div>
+                                <div class="col-sm-9">
+                                    <div class="d-flex flex-column flex-md-row align-items-md-center gap-2">
+                                        <div class="fw-semibold">@refNo</div>
+                                        @if (!string.IsNullOrWhiteSpace(createdBy) || createdDate.HasValue)
+                                        {
+                                            <div class="text-muted small text-nowrap">
+                                                @if (!string.IsNullOrWhiteSpace(createdBy))
+                                                {
+                                                    <span>បង្កើតដោយ @createdBy</span>
+                                                }
+                                                @if (!string.IsNullOrWhiteSpace(createdBy) && createdDate.HasValue)
+                                                {
+                                                    <span> | </span>
+                                                }
+                                                @if (createdDate.HasValue)
+                                                {
+                                                    <span>@createdDate.Value.ToString("dd-MMM-yyyy")</span>
+                                                }
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+
+                                <div class="col-sm-3">
+                                    <label class="col-form-label text-primary">លេខឯកសារ</label>
+                                </div>
+                                <div class="col-sm-9">
+                                    <div class="fw-semibold">@(string.IsNullOrWhiteSpace(deikaCode) ? "N/A" : deikaCode)</div>
+                                </div>
+
+                                <div class="col-sm-3">
+                                    <label class="col-form-label text-primary">សេចក្ដីពិពណ៌នា</label>
+                                </div>
+                                <div class="col-sm-9">
+                                    <div class="text-break" style="white-space: pre-wrap;">@(deikaDesc ?? "")</div>
+                                </div>
+
+                                <div class="col-sm-3">
+                                    <label class="col-form-label text-primary">ប្រភេទឯកសារ</label>
+                                </div>
+                                <div class="col-sm-9">
+                                    <div class="fw-semibold">@(deikaType ?? "")</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        @if (Model != null && Model.Any())
+                        {
+                            <div class="list-group shadow-sm">
+                                @foreach (var row in Model)
+                                {
+                                    var status = row["Status"]?.ToString() ?? "";
+                                    var icon = "fa-circle";
+                                    if (status.Contains("Transfer", StringComparison.OrdinalIgnoreCase)) icon = "fa-share";
+                                    else if (status.Contains("Recieve", StringComparison.OrdinalIgnoreCase)) icon = "fa-download";
+                                    else if (status.Contains("Close", StringComparison.OrdinalIgnoreCase)) icon = "fa-check";
+                                    else if (status.Contains("Update", StringComparison.OrdinalIgnoreCase)) icon = "fa-pen";
+
+                                    var lastDate = row["Last_Date"] != DBNull.Value ? Convert.ToDateTime(row["Last_Date"]).ToString("dd-MMM-yyyy HH:mm") : "-";
+                                    var lastUser = row["Last_User"]?.ToString();
+                                    var lastDepartment = row["Last_Department"]?.ToString();
+                                    var desc = row["Description"] != DBNull.Value ? row["Description"]?.ToString() : null;
+
+                                    <div class="list-group-item">
+                                        <div class="d-flex gap-3">
+                                            <div class="text-secondary pt-1">
+                                                <i class="fas @icon"></i>
+                                            </div>
+                                            <div class="flex-grow-1">
+                                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                                    <div class="fw-semibold">@status</div>
+                                                    <div class="text-muted small">@lastDate</div>
+                                                </div>
+                                                <div class="small text-muted">
+                                                    <span class="text-primary">@lastDepartment</span> : @lastUser
+                                                </div>
+                                                @if (!string.IsNullOrWhiteSpace(desc))
+                                                {
+                                                    <div class="small mt-1">@desc</div>
+                                                }
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="text-center py-5">
+                                <i class="fas fa-history fa-3x text-muted mb-3"></i>
+                                <p class="text-muted mb-0">No activity history found for this document.</p>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
